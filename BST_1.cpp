@@ -1,26 +1,127 @@
 #include <iostream>
-
 using namespace std;
 
-// Node class for Binary Search Tree
 class Node {
 public:
     int data;
     Node* left;
     Node* right;
+    Node(int d) : data(d), left(nullptr), right(nullptr) {}
 };
 
-// Binary Search Tree class 
 class BST {
 public:
     Node* root;
-
     BST() { root = nullptr; }
 
+    // ─────────────────────────────────────────────
+    // addNode() — рекурсивное добавление узла
+    // Возвращает указатель на (возможно новый) узел,
+    // чтобы родитель мог обновить свою ссылку.
+    // ─────────────────────────────────────────────
+    Node* addNode(Node* node, int data) {
+        if (node == nullptr)           // нашли пустое место — ставим новый узел
+            return new Node(data);
+
+        if (data < node->data)
+            node->left = addNode(node->left, data);   // идём влево
+        else if (data > node->data)
+            node->right = addNode(node->right, data);   // идём вправо
+        // если data == node->data — дубликат, ничего не делаем
+
+        return node;   // возвращаем текущий узел обратно родителю
+    }
+
+    void insert(int data) {
+        root = addNode(root, data);
+    }
+
+    // ─────────────────────────────────────────────
+    // printTree() — рекурсивный обход и печать
+    // Правое поддерево → текущий узел → левое поддерево
+    // (дерево повёрнуто на 90°, правая ветка сверху)
+    // ─────────────────────────────────────────────
+    void printTree(Node* node, int space = 0, int indent = 4) {
+        if (node == nullptr) return;
+
+        space += indent;
+        printTree(node->right, space);                  // сначала правое (оно будет сверху)
+
+        cout << endl;
+        for (int i = indent; i < space; i++) cout << " ";
+        cout << node->data << "\n";
+
+        printTree(node->left, space);                   // затем левое
+    }
+
+    void print() {
+        cout << "Двоичное дерево поиска (повёрнутое на 90°):\n";
+        printTree(root);
+        cout << endl;
+    }
+
+    // ─────────────────────────────────────────────
+    // depthTree() — рекурсивное вычисление высоты
+    // Высота = 1 + максимум(высота левого, высота правого)
+    // Пустое дерево имеет высоту 0.
+    // ─────────────────────────────────────────────
+    int depthTree(Node* node) {
+        if (node == nullptr) return 0;
+
+        int leftDepth = depthTree(node->left);
+        int rightDepth = depthTree(node->right);
+
+        return 1 + max(leftDepth, rightDepth);
+    }
+
+    int depth() {
+        return depthTree(root);
+    }
+
+    // ─────────────────────────────────────────────
+    // searchNode() — рекурсивный поиск узла
+    // Возвращает указатель на найденный узел или nullptr.
+    // Используем свойство BST: меньше → влево, больше → вправо.
+    // ─────────────────────────────────────────────
+    Node* searchNode(Node* node, int data) {
+        if (node == nullptr)       return nullptr;   // узел не найден
+        if (node->data == data)    return node;      // нашли
+
+        if (data < node->data)
+            return searchNode(node->left, data);    // ищем в левом поддереве
+        else
+            return searchNode(node->right, data);    // ищем в правом поддереве
+    }
+
+    Node* search(int data) {
+        return searchNode(root, data);
+    }
+
+    // ─────────────────────────────────────────────
+    // delTree() — рекурсивное удаление всего дерева
+    // Сначала удаляем детей (постфиксный обход),
+    // потом сам узел — иначе потеряем ссылки на детей.
+    // ─────────────────────────────────────────────
+    void delTree(Node* node) {
+        if (node == nullptr) return;
+
+        delTree(node->left);    // удаляем левое поддерево
+        delTree(node->right);   // удаляем правое поддерево
+        delete node;            // удаляем сам узел
+    }
+
+    void clear() {
+        delTree(root);
+        root = nullptr;         // сбрасываем корень — дерево пустое
+    }
+
+    // ─────────────────────────────────────────────
+    // Вспомогательная для deleteNode: поиск преемника
+    // ─────────────────────────────────────────────
     Node* getSuccessor(Node* node) {
-        Node* successorParent = node; // Родитель приемника
-        Node* successor = node; // кандидат в приемники
-        Node* current = node->right; // разведчик
+        Node* successorParent = node;
+        Node* successor = node;
+        Node* current = node->right;
 
         while (current != nullptr) {
             successorParent = successor;
@@ -29,146 +130,75 @@ public:
         }
 
         if (successor != node->right) {
-            successorParent->left = successor->right; // теперь смотрит на самый новый наименьший в правом
+            successorParent->left = successor->right;
             successor->right = node->right;
         }
 
         return successor;
     }
 
-    void insert(int data) {
-        Node* node = new Node(data);
+    // ─────────────────────────────────────────────
+    // delNode() — удаление определённого узла
+    // Рекурсивная версия: возвращает новый корень поддерева.
+    // ─────────────────────────────────────────────
+    Node* delNode(Node* node, int data) {
+        if (node == nullptr) return nullptr;   // узел не найден
 
-        if (root == nullptr) {
-            root = node;  // дерево пустое — новый узел становится корнем
-            return;
+        if (data < node->data) {
+            node->left = delNode(node->left, data);   // ищем в левом
+            return node;
+        }
+        else if (data > node->data) {
+            node->right = delNode(node->right, data);   // ищем в правом
+            return node;
         }
 
-        Node* currentNode = root;
-        Node* parentNode = nullptr;
+        // Нашли нужный узел — определяем случай:
 
-        while (true) {
-            parentNode = currentNode; // Перемещаем parrent к current пока не найдем пустующее местечеко
-
-            if (data < currentNode->data) {
-                currentNode = currentNode->left;
-                if (currentNode == nullptr) {
-                    parentNode->left = node;
-                    break;
-                }
-            }
-            else if (data > currentNode->data) {
-                currentNode = currentNode->right;
-                if (currentNode == nullptr) {
-                    parentNode->right = node;
-                    break;
-                }
-            }
+        // лист
+        if (node->left == nullptr && node->right == nullptr) {
+            delete node;
+            return nullptr;
         }
 
+        // только правый ребёнок
+        if (node->left == nullptr) {
+            Node* tmp = node->right;
+            delete node;
+            return tmp;
+        }
+
+        // только левый ребёнок
+        if (node->right == nullptr) {
+            Node* tmp = node->left;
+            delete node;
+            return tmp;
+        }
+
+        // два ребёнка — находим inorder successor (мин. в правом)
+        Node* successor = node->right;
+        while (successor->left != nullptr)
+            successor = successor->left;
+
+        node->data = successor->data;
+        node->right = delNode(node->right, successor->data);  // удаляем преемника рекурсивно
+        return node;
     }
 
     void deleteNode(int data) {
-        if (root == nullptr) return;
-
-        Node* currentNode = root;
-        Node* parentNode = nullptr;
-
-        // Ищем узел
-        while (currentNode->data != data) {
-            parentNode = currentNode;
-
-            if (data < currentNode->data)
-                currentNode = currentNode->left;
-            else
-                currentNode = currentNode->right;
-
-            if (currentNode == nullptr) return;
-        }
-
-        // 2. Узел без детей (лист)
-        if (currentNode->left == nullptr && currentNode->right == nullptr) {
-            if (parentNode == nullptr)
-                root = nullptr;
-            else if (parentNode->left == currentNode)
-                parentNode->left = nullptr;
-            else
-                parentNode->right = nullptr;
-        }
-
-        // Узел только с левым ребёнком
-        else if (currentNode->right == nullptr) {
-            if (parentNode == nullptr)
-                root = currentNode->left;
-            else if (parentNode->left == currentNode)
-                parentNode->left = currentNode->left;
-            else
-                parentNode->right = currentNode->left;
-        }
-
-        // Узел только с правым ребёнком
-        else if (currentNode->left == nullptr) {
-            if (parentNode == nullptr)
-                root = currentNode->right;
-            else if (parentNode->left == currentNode)
-                parentNode->left = currentNode->right;
-            else
-                parentNode->right = currentNode->right;
-        }
-
-        // Узел с двумя детьми
-        else {
-            Node* successor = getSuccessor(currentNode);
-
-            if (parentNode == nullptr)
-                root = successor;
-            else if (parentNode->left == currentNode)
-                parentNode->left = successor;
-            else
-                parentNode->right = successor;
-
-            successor->left = currentNode->left;
-        }
-
-        delete currentNode;
-    }
-
-    // Рекурсивная функция для печати дерева
-    void printTree(Node* node, int space = 0, int indent = 4) {
-        if (node == nullptr) return;
-
-        space += indent;
-        // Сначала печатаем правое поддерево (чтобы оно было сверху)
-        printTree(node->right, space);
-
-        std::cout << std::endl;
-        for (int i = indent; i < space; i++) std::cout << " ";
-        std::cout << node->data << "\n";
-
-        // Затем левое поддерево
-        printTree(node->left, space);
-    }
-
-    // Метод вывода дерева
-    void print() {
-        std::cout << "Двоичное дерево поиска (повёрнутое на 90°):\n";
-        printTree(root);
-        std::cout << std::endl;
+        root = delNode(root, data);
     }
 };
 
 
-
-int main()
-{
+int main() {
     setlocale(LC_ALL, "Rus");
     BST tree;
 
+    // Вставка через рекурсивный addNode
     tree.insert(50);
     tree.insert(30);
     tree.insert(70);
-
-    // Выводим дерево
     tree.print();
 
     tree.insert(20);
@@ -176,14 +206,27 @@ int main()
     tree.insert(60);
     tree.insert(80);
     tree.insert(65);
-
-    // Выводим дерево
     tree.print();
 
+    // depthTree — высота дерева
+    cout << "Высота дерева: " << tree.depth() << "\n\n";
+
+    // searchNode — поиск
+    int val = 40;
+    Node* found = tree.search(val);
+    cout << "Поиск " << val << ": " << (found ? "найден" : "не найден") << "\n\n";
+
+    // deleteNode — рекурсивное удаление узла
     tree.deleteNode(50);
-
-    // Выводим дерево
+    cout << "После удаления 50:\n";
     tree.print();
+
+    cout << "Высота после удаления: " << tree.depth() << "\n\n";
+
+    // delTree — удаление всего дерева
+    tree.clear();
+    cout << "После clear() — высота: " << tree.depth() << "\n";
+    cout << "Дерево пустое: " << (tree.root == nullptr ? "да" : "нет") << "\n";
 
     return 0;
 }
